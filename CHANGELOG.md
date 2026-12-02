@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- CSP allows Cloudflare Web Analytics (`static.cloudflareinsights.com`, `cloudflareinsights.com`).
+
 ## [0.4.5] - 2026-11-22
 ### Added
 - Send a Content-Security-Policy header for the wallet.
