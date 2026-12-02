@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-02
 ### Changed
 - CSP allows Cloudflare Web Analytics (`static.cloudflareinsights.com`, `cloudflareinsights.com`).
 
