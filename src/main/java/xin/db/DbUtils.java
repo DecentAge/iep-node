@@ -122,7 +122,9 @@ public final class DbUtils {
             } else if (componentType == Integer.class) {
                 result[i] = (T) Integer.valueOf((int) coerceToLong(o));
             } else {
-                result[i] = (T) o; // last resort — fail loudly if genuinely incompatible
+                throw new IllegalStateException("Column " + columnName + " holds " + o.getClass().getSimpleName()
+                        + " elements, expected " + componentType.getSimpleName()
+                        + "; the ARRAY column has the wrong element type");
             }
         }
         return result;

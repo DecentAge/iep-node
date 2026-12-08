@@ -203,6 +203,7 @@ public final class H2LegacyMigrator {
         // AT bytecode). Rewrite any length-less BINARY to VARBINARY; VARBINARY itself is
         // excluded by the lookbehind, BINARY(n) by the lookahead.
         Pattern unboundedBinaryPattern = Pattern.compile("(?i)(?<!VAR)\\bBINARY\\b(?!\\s*\\()");
+        Pattern untypedArrayPattern = Pattern.compile("(?i)^(\\s*\"?(\\w+)\"?\\s+)ARRAY\\b");
 
         File tempFile = new File(scriptFile.getAbsolutePath() + ".tmp");
 
@@ -259,6 +260,8 @@ public final class H2LegacyMigrator {
             int fixedInserts = 0;
             int genSigRewrites = 0;
             int binaryRewrites = 0;
+            int arrayTypeRewrites = 0;
+            String ddlTable = null;
             boolean inCreateDdl = false;
             boolean inInsertValues = false;
             List<Integer> currentGenColPositions = null;
@@ -339,14 +342,29 @@ public final class H2LegacyMigrator {
 
                 // Same class of problem for length-less BINARY columns, but only inside
                 // a CREATE TABLE — an INSERT may legitimately carry the word elsewhere.
-                if (createTablePattern.matcher(line).find()) {
+                Matcher createDdlMatcher = createTablePattern.matcher(line);
+                if (createDdlMatcher.find()) {
                     inCreateDdl = true;
+                    String name = createDdlMatcher.group(1).replace("\"", "");
+                    ddlTable = name.substring(name.lastIndexOf('.') + 1);
                 }
                 if (inCreateDdl) {
                     Matcher binMatcher = unboundedBinaryPattern.matcher(line);
                     if (binMatcher.find()) {
                         line = binMatcher.replaceAll("VARBINARY");
                         binaryRewrites++;
+                    }
+                    // FROM_1X imports an untyped ARRAY as VARCHAR ARRAY, which mangles binary elements
+                    Matcher untypedMatcher = untypedArrayPattern.matcher(line);
+                    if (untypedMatcher.find()) {
+                        String column = untypedMatcher.group(2);
+                        String type = ArrayColumnTypes.expected(ddlTable, column);
+                        if (type == null) {
+                            throw new RuntimeException("Untyped ARRAY column " + ddlTable + "." + column
+                                    + " has no known element type; aborting migration. Legacy files are untouched.");
+                        }
+                        line = untypedMatcher.replaceFirst("$1" + type + " ARRAY");
+                        arrayTypeRewrites++;
                     }
                     if (line.trim().endsWith(");")) {
                         inCreateDdl = false;
@@ -368,6 +386,9 @@ public final class H2LegacyMigrator {
             }
             if (binaryRewrites > 0) {
                 Logger.logMessage("Rewrote " + binaryRewrites + " length-less BINARY column DDL to VARBINARY");
+            }
+            if (arrayTypeRewrites > 0) {
+                Logger.logMessage("Rewrote " + arrayTypeRewrites + " untyped ARRAY column DDL to typed ARRAY");
             }
 
         } catch (IOException e) {
@@ -644,6 +665,11 @@ public final class H2LegacyMigrator {
                         + ", max height = " + rs.getInt(2));
             }
             verifyNoArrayRowCorruption(stmt);
+            List<String> wrongTypes = ArrayColumnTypes.mismatches(con);
+            if (!wrongTypes.isEmpty()) {
+                throw new RuntimeException("ARRAY corruption detected: columns imported with the wrong element type: "
+                        + wrongTypes + ". Legacy backup files retained for recovery.");
+            }
             stmt.execute("SHUTDOWN");
         } catch (SQLException e) {
             throw new RuntimeException("Verification of imported database failed: " + e

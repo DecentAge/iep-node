@@ -18,8 +18,10 @@
 
   package xin;
 
+  import xin.db.ArrayColumnTypes;
   import xin.db.DbVersion;
   import xin.util.Convert;
+  import xin.util.Logger;
 
   import java.sql.*;
   import java.util.ArrayList;
@@ -1247,10 +1249,43 @@
               case 518:
                   apply("ALTER TABLE at_state ALTER COLUMN state SET DATA TYPE VARBINARY");
               case 519:
+                  repairArrayColumnTypes();
+                  apply(null);
+              case 520:
                   return;
               default:
                   throw new RuntimeException("Blockchain database inconsistent with code, at update " + nextUpdate
                           + ", probably trying to run older code on newer database");
+          }
+      }
+        // Databases migrated from H2 1.4 got untyped ARRAY columns, imported as VARCHAR ARRAY
+      private void repairArrayColumnTypes() {
+          try (Connection con = db.getConnection(); Statement stmt = con.createStatement()) {
+              if (ArrayColumnTypes.isWrong(con, "ACCOUNT_CONTROL_PHASING.WHITELIST")) {
+                  stmt.executeUpdate("ALTER TABLE account_control_phasing ALTER COLUMN whitelist SET DATA TYPE BIGINT ARRAY");
+              }
+              if (ArrayColumnTypes.isWrong(con, "POLL.OPTIONS")) {
+                  stmt.executeUpdate("ALTER TABLE poll ALTER COLUMN options SET DATA TYPE VARCHAR ARRAY");
+              }
+              boolean shuffling = ArrayColumnTypes.isWrong(con, "SHUFFLING.RECIPIENT_PUBLIC_KEYS")
+                      || ArrayColumnTypes.isWrong(con, "SHUFFLING_PARTICIPANT.BLAME_DATA")
+                      || ArrayColumnTypes.isWrong(con, "SHUFFLING_PARTICIPANT.KEY_SEEDS")
+                      || ArrayColumnTypes.isWrong(con, "SHUFFLING_DATA.DATA");
+              if (shuffling) {
+                  Logger.logMessage("Shuffling ARRAY columns have the wrong element type: clearing shuffling tables"
+                          + " and scheduling a full rescan without validation");
+                  stmt.executeUpdate("DELETE FROM shuffling_data");
+                  stmt.executeUpdate("DELETE FROM shuffling_participant");
+                  stmt.executeUpdate("DELETE FROM shuffling");
+                  stmt.executeUpdate("ALTER TABLE shuffling ALTER COLUMN recipient_public_keys SET DATA TYPE VARBINARY ARRAY");
+                  stmt.executeUpdate("ALTER TABLE shuffling_participant ALTER COLUMN blame_data SET DATA TYPE VARBINARY ARRAY");
+                  stmt.executeUpdate("ALTER TABLE shuffling_participant ALTER COLUMN key_seeds SET DATA TYPE VARBINARY ARRAY");
+                  stmt.executeUpdate("ALTER TABLE shuffling_data ALTER COLUMN data SET DATA TYPE VARBINARY ARRAY");
+                  stmt.executeUpdate("UPDATE scan SET rescan = TRUE, height = 0, validate = FALSE");
+              }
+              con.commit();
+          } catch (SQLException e) {
+              throw new RuntimeException(e.toString(), e);
           }
       }
   }
