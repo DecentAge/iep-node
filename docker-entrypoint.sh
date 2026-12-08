@@ -103,24 +103,18 @@ export API_SERVER_PORT="${API_SERVER_PORT:-23457}"
 
 remove_secret "ADMIN_PASSWORD"
 
-# Block until iep-node's HTTP API is *answering* (not just listening on TCP).
-# The Jetty port opens before the chain/DB/peer subsystems finish coming up;
-# calling startForging too early returns errorCode 5 ("Blockchain not ready").
-# Poll getBlockchainStatus and wait for a populated lastBlock.
+# Block until iep-node's HTTP API is *answering*: the API only starts after
+# start-up work such as a database rescan, which can take hours. Calling
+# startForging earlier fails, so wait as long as it takes.
 wait_for_node_ready() {
-	local max_wait="${1:-60}"
 	local elapsed=0
-	while [ $elapsed -lt $max_wait ]; do
-		if curl --silent --fail "http://127.0.0.1:${API_SERVER_PORT}/api?requestType=getBlockchainStatus" 2>/dev/null \
-		    | grep -q '"lastBlock"'; then
-			echo "Node ready after ${elapsed}s"
-			return 0
-		fi
-		sleep 1
-		elapsed=$((elapsed + 1))
+	until curl --silent --fail "http://127.0.0.1:${API_SERVER_PORT}/api?requestType=getBlockchainStatus" 2>/dev/null \
+	    | grep -q '"lastBlock"'; do
+		sleep 5
+		elapsed=$((elapsed + 5))
+		[ $((elapsed % 300)) -eq 0 ] && echo "Waiting for the node API (${elapsed}s)"
 	done
-	echo "WARN: node not reporting ready after ${max_wait}s — proceeding anyway" >&2
-	return 0
+	echo "Node ready after ${elapsed}s"
 }
 export -f wait_for_node_ready
 
@@ -148,9 +142,9 @@ init_when_ready() {
 
 export -f init_when_ready
 
-# Wait for the API to start answering (not just for the TCP port to open),
+# Wait for the API to start answering,
 # then run the network init. Output is tee'd to /iep-node/init.log AND to
 # stdout so it shows up in `docker compose logs node-1`.
-(./wait-for-it.sh localhost:${API_SERVER_PORT} --timeout=60 -- bash -c "wait_for_node_ready 60; init_when_ready") 2>&1 | tee /iep-node/init.log &
+(wait_for_node_ready; init_when_ready) 2>&1 | tee /iep-node/init.log &
 
 /iep-node/bin/iep-node

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 ### Fixed
+- Balance-weighted poll and phasing votes are counted during a blockchain rescan too; before, the results of older polls were missing after a rescan.
+- Docker: the start-up script waits for the node API as long as start-up takes (e.g. a database rescan) before it starts forging; previously it gave up after one minute.
 - Databases migrated from H2 1.4: ARRAY columns are now created with their element type (`VARBINARY`, `BIGINT`, `VARCHAR`). Existing migrated databases are repaired once at startup; if shuffling data is affected, the shuffling tables are cleared and a full rescan without validation runs once, which can take a while.
 - The node checks the ARRAY column types at startup and stops with a clear message if they are wrong.
 

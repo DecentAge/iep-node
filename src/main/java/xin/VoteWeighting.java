@@ -49,7 +49,7 @@ public final class VoteWeighting {
         TQT(1) {
             @Override
             public final long calcWeight(VoteWeighting voteWeighting, long voterId, int height) {
-                long tqtBalance = Account.getAccount(voterId, height).getBalanceTQT();
+                long tqtBalance = Account.getBalanceTQT(voterId, height);
                 return tqtBalance >= voteWeighting.minBalance ? tqtBalance : 0;
             }
 
@@ -148,7 +148,7 @@ public final class VoteWeighting {
         TQT(1) {
             @Override
             public final long getBalance(VoteWeighting voteWeighting, long voterId, int height) {
-                return Account.getAccount(voterId, height).getBalanceTQT();
+                return Account.getBalanceTQT(voterId, height);
             }
         },
         ASSET(2) {
