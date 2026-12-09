@@ -852,6 +852,11 @@ public final class Account {
     }
 
 
+    public static long getBalanceTQT(long id, int height) {
+        Account account = accountTable.get(accountDbKeyFactory.newKey(id), height);
+        return account == null ? 0 : account.getBalanceTQT();
+    }
+
     public static Account getAccount(long id, int height) {
         DbKey   dbKey   = accountDbKeyFactory.newKey(id);
         Account account = accountTable.get(dbKey, height);

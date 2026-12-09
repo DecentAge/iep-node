@@ -1272,8 +1272,10 @@
                       || ArrayColumnTypes.isWrong(con, "SHUFFLING_PARTICIPANT.KEY_SEEDS")
                       || ArrayColumnTypes.isWrong(con, "SHUFFLING_DATA.DATA");
               if (shuffling) {
+                  boolean rescan = hasRecentOrActiveShufflings(stmt);
                   Logger.logMessage("Shuffling ARRAY columns have the wrong element type: clearing shuffling tables"
-                          + " and scheduling a full rescan without validation");
+                          + (rescan ? " and scheduling a full rescan without validation"
+                                    : " (all shufflings are finished, as with xin.deleteFinishedShufflings)"));
                   stmt.executeUpdate("DELETE FROM shuffling_data");
                   stmt.executeUpdate("DELETE FROM shuffling_participant");
                   stmt.executeUpdate("DELETE FROM shuffling");
@@ -1281,11 +1283,35 @@
                   stmt.executeUpdate("ALTER TABLE shuffling_participant ALTER COLUMN blame_data SET DATA TYPE VARBINARY ARRAY");
                   stmt.executeUpdate("ALTER TABLE shuffling_participant ALTER COLUMN key_seeds SET DATA TYPE VARBINARY ARRAY");
                   stmt.executeUpdate("ALTER TABLE shuffling_data ALTER COLUMN data SET DATA TYPE VARBINARY ARRAY");
-                  stmt.executeUpdate("UPDATE scan SET rescan = TRUE, height = 0, validate = FALSE");
+                  if (rescan) {
+                      stmt.executeUpdate("UPDATE scan SET rescan = TRUE, height = 0, validate = FALSE");
+                  }
               }
               con.commit();
           } catch (SQLException e) {
               throw new RuntimeException(e.toString(), e);
           }
+      }
+
+      private static boolean hasRecentOrActiveShufflings(Statement stmt) throws SQLException {
+          int minHeight;
+          try (ResultSet rs = stmt.executeQuery("SELECT COALESCE(MAX(height), 0) FROM block")) {
+              rs.next();
+              minHeight = rs.getInt(1) - Constants.MAX_ROLLBACK;
+          }
+          String[] queries = {
+                  "SELECT COUNT(*) FROM shuffling WHERE latest = TRUE AND blocks_remaining IS NOT NULL",
+                  "SELECT COUNT(*) FROM shuffling WHERE height >= " + minHeight,
+                  "SELECT COUNT(*) FROM shuffling_participant WHERE height >= " + minHeight,
+                  "SELECT COUNT(*) FROM shuffling_data WHERE height >= " + minHeight};
+          for (String query : queries) {
+              try (ResultSet rs = stmt.executeQuery(query)) {
+                  rs.next();
+                  if (rs.getInt(1) > 0) {
+                      return true;
+                  }
+              }
+          }
+          return false;
       }
   }
