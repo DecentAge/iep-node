@@ -16,6 +16,7 @@
 
 package xin;
 
+import xin.db.ArrayColumnTypes;
 import xin.db.BasicDb;
 import xin.db.FullTextTrigger;
 import xin.db.H2LegacyMigrator;
@@ -24,6 +25,7 @@ import xin.util.Logger;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.List;
 
 public final class Db {
 
@@ -52,6 +54,15 @@ public final class Db {
                     Xin.getStringProperty(PREFIX + "Password", null, true));
         }
         db.init(new XinDbVersion());
+        try (Connection con = db.getConnection()) {
+            List<String> wrongTypes = ArrayColumnTypes.mismatches(con);
+            if (!wrongTypes.isEmpty()) {
+                throw new RuntimeException("Database ARRAY columns have the wrong element type: " + wrongTypes
+                        + ". Rebuild the database from the network.");
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException(e.toString(), e);
+        }
         try (Connection con = db.getConnection()) {
             FullTextTrigger.rebuildIfRequired(con);
         } catch (SQLException e) {
