@@ -8,7 +8,6 @@
 - Docker: the start-up script waits for the node API as long as start-up takes (e.g. a database rescan) before it starts forging; previously it gave up after one minute.
 - Databases migrated from H2 1.4: column types are corrected once at startup. In rare cases the node rebuilds its derived data with a rescan, which can take hours.
 - The node checks its database column types at startup and stops with a clear message if they are wrong.
-- Limited the database-repair rescan so it only runs when a shuffling is active or recent, avoiding unnecessary rescans.
 
 ## [0.4.6] - 2026-12-02
 ### Changed
