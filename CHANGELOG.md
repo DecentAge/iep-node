@@ -5,7 +5,7 @@
 ## [0.4.8] - 2027-01-01
 ### Fixed
 - Rejected empty entries in the `signers` parameter of `sendMoneyEscrow`.
-- Ensured database resources are reliably closed when counting entities at a specific height.
+- Internal robustness fixes.
 
 ## [0.4.7] - 2026-12-09
 ### Fixed
