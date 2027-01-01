@@ -375,15 +375,13 @@ public abstract class EntityDbTable<T> extends DerivedDbTable {
             return getCount(dbClause);
         }
         checkAvailable(height);
-        Connection con = null;
-        try {
-            con = db.getConnection();
-            PreparedStatement pstmt = con.prepareStatement("SELECT COUNT(*) FROM " + table + " AS a WHERE " + dbClause.getClause()
+        try (Connection con = db.getConnection();
+             PreparedStatement pstmt = con.prepareStatement("SELECT COUNT(*) FROM " + table + " AS a WHERE " + dbClause.getClause()
                     + "AND a.height <= ?" + (multiversion ? " AND (a.latest = TRUE OR (a.latest = FALSE "
                     + "AND EXISTS (SELECT 1 FROM " + table + " AS b WHERE " + dbKeyFactory.getSelfJoinClause() + " AND b.height > ?) "
                     + "AND NOT EXISTS (SELECT 1 FROM " + table + " AS b WHERE " + dbKeyFactory.getSelfJoinClause()
                     + " AND b.height <= ? AND b.height > a.height))) "
-                    : " "));
+                    : " "))) {
             int i = 0;
             i = dbClause.set(pstmt, ++i);
             pstmt.setInt(i, height);
@@ -393,7 +391,6 @@ public abstract class EntityDbTable<T> extends DerivedDbTable {
             }
             return getCount(pstmt);
         } catch (SQLException e) {
-            DbUtils.close(con);
             throw new RuntimeException(e.toString(), e);
         }
     }
