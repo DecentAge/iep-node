@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.4.8] - 2027-01-01
+### Fixed
+- Rejected empty entries in the `signers` parameter of `sendMoneyEscrow`.
+- Internal robustness fixes.
+
 ## [0.4.7] - 2026-12-09
 ### Fixed
 - Balance-weighted poll and phasing votes are counted during a blockchain rescan too; before, the results of older polls were missing after a rescan.

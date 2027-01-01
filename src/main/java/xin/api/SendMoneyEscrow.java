@@ -83,8 +83,8 @@ public final class SendMoneyEscrow extends CreateTransaction {
 
         try {
             for (String signer : signersArray) {
-                Long id = Convert.parseAccountId(signer);
-                if (id == null) {
+                long id = Convert.parseAccountId(signer);
+                if (id == 0) {
                     throw new Exception("");
                 }
 
